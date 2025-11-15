@@ -1,0 +1,53 @@
+services:
+  mssql-init:
+    image: alpine:3.18
+    container_name: mssql-init
+    command: sh -c "chown -R 10001:0 /v1 || true; chown -R 10001:0 /v2 || true; exit 0"
+    volumes:
+      - mssql1-data:/v1
+      - mssql2-data:/v2
+    restart: 'no'
+
+  mssql1:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    platform: linux/amd64
+    container_name: mssql1
+    environment:
+      - ACCEPT_EULA=Y
+      - SA_PASSWORD=YourStrong!Passw0rd
+    ports:
+      - "14331:1433" # host -> container (optional, for direct host access)
+    volumes:
+      - mssql1-data:/var/opt/mssql
+    depends_on:
+      mssql-init:
+        condition: service_completed_successfully
+
+  mssql2:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    platform: linux/amd64
+    container_name: mssql2
+    environment:
+      - ACCEPT_EULA=Y
+      - SA_PASSWORD=YourStrong!Passw0rd
+    ports:
+      - "14332:1433"
+    volumes:
+      - mssql2-data:/var/opt/mssql
+    depends_on:
+      mssql-init:
+        condition: service_completed_successfully
+
+  nginx:
+    image: nginx:stable
+    container_name: nginx
+    restart: unless-stopped
+    ports:
+      - "1433:1433" # proxy to mssql1
+      - "1434:1434" # proxy to mssql2
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+
+volumes:
+  mssql1-data:
+  mssql2-data:
